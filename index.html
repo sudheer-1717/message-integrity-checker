@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Data Integrity Simulator</title>
+<!-- Tailwind CSS v3 with Plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts for Professional Aesthetic -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            primary: '#2563eb',
+                            success: '#16a34a',
+                            warning: '#ca8a04',
+                            danger: '#dc2626',
+                            bg: '#f8fafc',
+                            card: '#ffffff',
+                            border: '#e2e8f0',
+                            textMuted: '#64748b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+<style data-purpose="custom-layout">
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            min-height: 100vh;
+        }
+
+        .standard-panel {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+        }
+
+        /* Animation for packet flow */
+        .packet-dot {
+            width: 10px;
+            height: 10px;
+            background: #2563eb;
+            border-radius: 50%;
+            position: absolute;
+            display: none;
+            z-index: 20;
+        }
+
+        .flow-horizontal {
+            animation: flowX 1.5s linear forwards;
+        }
+
+        @keyframes flowX {
+            0% { left: 0%; opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { left: 100%; opacity: 0; }
+        }
+
+        .flow-vertical {
+            animation: flowY 1.5s linear forwards;
+        }
+
+        @keyframes flowY {
+            0% { top: 0%; opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        .alert-success { background-color: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+        .alert-error { background-color: #fef2f2; border-color: #fecaca; color: #991b1b; }
+        .alert-warning { background-color: #fffbeb; border-color: #fef3c7; color: #854d0e; }
+    </style>
+</head>
+<body class="font-sans p-4 md:p-8">
+<main class="relative z-10 max-w-6xl mx-auto space-y-8 lg:space-y-0 lg:grid lg:grid-cols-1 lg:gap-8">
+<!-- BEGIN: SenderPanel -->
+<section class="standard-panel rounded-lg p-6" data-purpose="sender-input" id="sender-panel">
+<header class="flex items-center justify-between mb-6">
+<h2 class="text-xl font-bold text-slate-900">Sender Terminal</h2>
+<div class="flex items-center space-x-4">
+<span class="text-xs font-semibold text-brand-textMuted uppercase tracking-wider">Algorithm:</span>
+<label class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only peer" id="algo-toggle" type="checkbox"/>
+<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
+<span class="ml-3 text-sm font-medium text-slate-700" id="algo-label">MD5</span>
+</label>
+</div>
+</header>
+<div class="space-y-4">
+<div>
+<label class="block text-xs font-semibold uppercase text-brand-textMuted mb-2">Plaintext Message</label>
+<textarea class="w-full h-32 bg-slate-50 border border-brand-border rounded-md p-4 text-slate-900 focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-all outline-none" id="sender-message" placeholder="Type your message here..."></textarea>
+</div>
+<button class="w-full py-2.5 bg-slate-100 border border-brand-border text-slate-700 hover:bg-slate-200 transition-colors font-semibold rounded-md text-sm" onclick="generateDigest()">
+                Generate Integrity Digest
+            </button>
+<!-- Packet Preview -->
+<div class="p-4 bg-slate-50 border border-brand-border rounded-md">
+<p class="text-[10px] text-brand-textMuted mb-2 uppercase font-bold tracking-widest">Packet Preview (Message || Digest)</p>
+<div class="break-all text-sm font-mono text-slate-600" id="packet-preview">
+<span class="italic text-slate-400">Waiting for input...</span>
+</div>
+</div>
+<button class="w-full py-3 bg-brand-primary text-white font-bold uppercase tracking-wider rounded-md hover:bg-blue-700 active:scale-[0.98] transition-all shadow-sm" id="send-btn" onclick="sendPacket()">
+                Transmit Data
+            </button>
+</div>
+</section>
+<!-- END: SenderPanel -->
+<!-- BEGIN: TransmissionChannel -->
+<section class="flex flex-col items-center justify-center py-8 lg:py-12 hidden" data-purpose="transmission-logic">
+<div class="w-full flex flex-col items-center">
+<div class="flex items-center space-x-6 mb-4"><span class="text-xs font-bold uppercase text-brand-textMuted tracking-widest">Transmitting...</span></div>
+<!-- Clean Path -->
+<div class="relative w-full max-w-md h-2 bg-slate-200 rounded-full overflow-visible" id="pipe-container">
+<div class="absolute inset-0 bg-slate-300/30 rounded-full"></div>
+<!-- Animated Particle -->
+<div class="packet-dot" id="packet-particle"></div>
+</div>
+</div>
+</section>
+<!-- END: TransmissionChannel -->
+<!-- BEGIN: ReceiverPanel -->
+<section class="standard-panel rounded-lg p-6 mt-8 lg:mt-0" data-purpose="receiver-output" id="receiver-panel">
+<header class="flex items-center justify-between mb-6">
+<h2 class="text-xl font-bold text-slate-900">Receiver Terminal</h2>
+<div class="flex items-center space-x-2">
+<span class="flex h-2 w-2 rounded-full bg-brand-primary animate-pulse"></span>
+<span class="text-[10px] font-bold text-brand-primary tracking-widest">READY</span>
+</div>
+</header>
+<div class="space-y-4">
+<div>
+<label class="block text-xs font-semibold uppercase text-brand-textMuted mb-2">Received Packet Content</label>
+<textarea class="w-full h-32 bg-slate-50 border border-brand-border rounded-md p-4 text-slate-900 focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-all outline-none font-mono text-sm" id="receiver-packet" placeholder="Awaiting incoming transmission..."></textarea>
+</div>
+<button class="w-full py-4 bg-white border-2 border-slate-200 text-slate-700 hover:border-brand-primary hover:text-brand-primary transition-all font-bold uppercase tracking-wider rounded-md" onclick="verifyIntegrity()">
+                Verify Integrity
+            </button>
+<!-- BEGIN: VerificationResult (Modified) -->
+<div class="hidden mt-6" id="result-container">
+<div class="p-6 text-center rounded-lg font-bold border-2 text-base transition-all duration-300" id="result-banner">
+<span id="result-status-text">Processing...</span>
+</div>
+</div>
+<!-- END: VerificationResult -->
+</div>
+</section>
+<!-- END: ReceiverPanel -->
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<script src="js/app.js"></script>
+</body></html>
